@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laghu Nikshepa Padhathi</title>
+<style>
+body{margin:0;background:#f7f3ea;color:#1f2a3c;font:16px/1.4 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}
+h1{font:700 1.5rem Georgia,serif;color:#1e3a5f}
+input,select,button,.wa{font:inherit;font-size:16px;padding:10px;border:1px solid #ded4bf;border-radius:8px;background:#fffdf8;color:inherit;min-height:44px;box-sizing:border-box}
+input,select{width:100%;margin:4px 0}input[type=checkbox]{width:auto;min-height:0}
+button,.wa{cursor:pointer;margin:3px}.on,.go{background:#1e3a5f;color:#fff}.wa{background:#1d6b45;color:#fff;text-decoration:none;display:inline-block}
+.card{background:#fffdf8;border:1px solid #ded4bf;border-radius:12px;padding:12px;margin:10px 0}
+.item{display:block;width:100%;text-align:left}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{border:1px solid #ded4bf;padding:6px;text-align:left}
+[hidden]{display:none!important}
+@media print{.noprint,button,input,select,.wa{display:none!important}body{background:#fff}}
+</style></head><body><main>
+<h1>Laghu Nikshepa Padhathi</h1>
+<div id="login" class="card"><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
+<div id="app" hidden>
+<div class="noprint" id="tabs"></div>
+<label class="noprint"><input type="checkbox" id="hid"> Show hidden</label>
+<div id="msg" role="status"></div>
+<div id="view"></div>
+<button id="out">Sign out</button>
+</div></main>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import{initializeFirestore,persistentLocalCache,collection,doc,setDoc,onSnapshot}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const config={
+  apiKey:"AIzaSyAxpmOd9Grm5P4Q8Bmn-Mp9jl8Z3vVomgE",
+  authDomain:"laghu-nikshepam.firebaseapp.com",
+  projectId:"laghu-nikshepam",
+  appId:"1:1068823583526:web:6483c2240125be9df47fe7"
+};
+const $=i=>document.getElementById(i);
+let auth,db,uid,stop,members=[],tab='Collect',sel=null,last=null,period='Daily',day,year,from,to;
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+day=to=today();year=to.slice(0,4);from=year+'-01-01';
+const rs=p=>'₹'+(p/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const el=(box,tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;box.append(x);return x};
+const btn=(box,text,fn,cls)=>{const b=el(box,'button',text,cls);b.onclick=fn;return b};
+const field=(box,label,type,value)=>{const l=el(box,'label',label),i=el(l,'input');i.type=type;i.value=value??'';return i};
+const table=(box,head,rows)=>{const t=el(el(box,'div',undefined,'scroll'),'table');for(const [n,r] of [head,...rows].entries()){const tr=el(t,'tr');for(const c of r)el(tr,n?'td':'th',c)}};
+const save=(m,data)=>{setDoc(doc(db,'users',uid,'members',String(m)),data,{merge:true}).catch(()=>$('msg').textContent='Could not save. Check the database rules.')};
+const deps=m=>Object.entries(m.dep||{}).map(([id,v])=>({id,...v})).filter(v=>!v.cancel);
+const total=(m,a,b)=>deps(m).filter(v=>v.d>=a&&v.d<=b).reduce((s,v)=>s+v.amt,0);
+const shown=()=>members.filter(m=>$('hid').checked||!m.hidden);
+function search(box,onPick){
+  const q=field(box,'Search number, name or phone','search'),list=el(box,'div');
+  q.oninput=()=>{list.textContent='';const s=q.value.trim().toLowerCase();if(!s)return;
+    for(const m of shown().filter(m=>String(m.no)===s||m.name.toLowerCase().includes(s)||m.phone.includes(s)).sort((a,b)=>(String(b.no)===s)-(String(a.no)===s)).slice(0,10))
+      btn(list,`${m.no}. ${m.name}`,()=>onPick(m.no),'item')};
+}
+const views={
+Collect(v){
+  search(v,no=>{sel=no;last=null;render()});
+  const m=members.find(x=>x.no===sel);if(!m)return;
+  const c=el(v,'div',undefined,'card');el(c,'b',`${m.no}. ${m.name}`);el(c,'div',`Total this year: ${rs(total(m,year+'-01-01',year+'-12-31'))}`);
+  const d=field(c,'Date','date',day),a=field(c,'Amount','number');a.inputMode='decimal';
+  btn(c,'Save amount',()=>{const amt=Math.round(a.value*100);if(!(amt>0)||!d.value){$('msg').textContent='Enter a date and amount.';return}
+    day=d.value;const id=String(Date.now()),y=day.slice(0,4);
+    last={no:m.no,text:`Receipt No. ${m.no}-${id.slice(-8)}\nName: ${m.name} (No. ${m.no})\nReceived: ${rs(amt)}\nTotal in ${y}: ${rs(total(m,y+'-01-01',y+'-12-31')+amt)}\nDate: ${day.split('-').reverse().join('-')}`};
+    save(m.no,{dep:{[id]:{d:day,amt}}});$('msg').textContent='Saved.';render()},'go');
+  if(last&&last.no===m.no){const l=el(c,'a','Send on WhatsApp','wa');l.href=`https://wa.me/${m.phone}?text=${encodeURIComponent(last.text)}`;l.target='_blank';l.rel='noopener'}
+},
+Members(v){
+  const c=el(v,'div',undefined,'card');el(c,'b','Add or edit member (same number edits)');
+  const no=field(c,'Member number','number'),name=field(c,'Name','text'),ph=field(c,'WhatsApp number (10 digits)','tel');
+  btn(c,'Save member',()=>{const n=Number(no.value);let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;
+    if(!Number.isInteger(n)||n<1||!name.value.trim()||p.length<11){$('msg').textContent='Enter number, name and phone.';return}
+    const old=members.find(m=>m.no===n);if(old&&old.name!==name.value.trim()&&!confirm(`Number ${n} belongs to ${old.name}. Replace the details?`))return;
+    save(n,{no:n,name:name.value.trim(),phone:p});$('msg').textContent='Member saved.'},'go');
+  el(v,'p',`${shown().length} members`);
+  for(const m of shown()){const r=el(v,'div',undefined,'card');el(r,'div',`${m.no}. ${m.name}, ${m.phone}${m.hidden?' (hidden)':''}`);
+    btn(r,'Edit',()=>{no.value=m.no;name.value=m.name;ph.value=m.phone;c.scrollIntoView()});
+    btn(r,m.hidden?'Unhide':'Hide',()=>save(m.no,{hidden:!m.hidden}))}
+},
+Reports(v){
+  const p=el(v,'div',undefined,'noprint');for(const k of ['Daily','Weekly','Monthly','Yearly'])btn(p,k,()=>{period=k;render()},period===k?'on':'');
+  const d=field(p,'Choose any date in the period','date',day);d.onchange=()=>{if(d.value){day=d.value;render()}};
+  let a=day,b=day;
+  if(period==='Weekly'){const x=new Date(day+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-x.getUTCDay());a=x.toISOString().slice(0,10);x.setUTCDate(x.getUTCDate()+6);b=x.toISOString().slice(0,10)}
+  if(period==='Monthly'){a=day.slice(0,8)+'01';b=day.slice(0,8)+'31'}
+  if(period==='Yearly'){a=day.slice(0,4)+'-01-01';b=day.slice(0,4)+'-12-31'}
+  const all=members.reduce((s,m)=>s+total(m,a,b),0),rows=shown().filter(m=>total(m,a,b)).map(m=>[m.no,m.name,rs(total(m,a,b))]);
+  el(v,'h2',`${period} report: ${a}${a===b?'':' to '+b}`);el(v,'p',`Total (all members): ${rs(all)}`);
+  table(v,['No.','Name','Amount'],rows);btn(v,'Download PDF',()=>print(),'go');
+},
+Person(v){
+  const s=el(v,'div',undefined,'noprint');search(s,no=>{sel=no;render()});
+  const m=shown().find(x=>x.no===sel);if(!m)return;
+  const list=deps(m).sort((a,b)=>b.d.localeCompare(a.d));
+  el(v,'h2',`${m.no}. ${m.name}`);el(v,'p',`All deposits: ${rs(list.reduce((t,x)=>t+x.amt,0))}`);
+  table(v,['Date','Amount'],list.map(x=>[x.d,rs(x.amt)]));btn(v,'Download PDF',()=>print(),'go');
+  const fix=el(v,'div',undefined,'noprint');el(fix,'h3','Cancel a wrong entry');
+  for(const x of list.slice(0,10))btn(fix,`Cancel ${x.d}, ${rs(x.amt)}`,()=>{if(confirm('Cancel this entry?'))save(m.no,{dep:{[x.id]:{cancel:Date.now()}}})},'item');
+},
+Settle(v){
+  const p=el(v,'div',undefined,'noprint'),f=field(p,'Scheme start date','date',from),t=field(p,'Closing date','date',to);
+  f.onchange=t.onchange=()=>{if(f.value&&t.value){from=f.value;to=t.value;render()}};
+  const key=to.slice(0,4);let sum=0,keep=0;
+  const rows=members.filter(m=>total(m,from,to)).map(m=>{const got=total(m,from,to),s=(m.settle||{})[key]||{},less=s.less??Math.round(got*.05);sum+=got;keep+=less;return{m,got,less,s}});
+  el(v,'h2',`Settlement ${from} to ${to}`);el(v,'p',`Collected ${rs(sum)}, kept ${rs(keep)}, to return ${rs(sum-keep)}`);
+  const list=rows.filter(r=>$('hid').checked||!r.m.hidden);
+  table(v,['No.','Name','Collected','Kept','Return','Status'],list.map(r=>[r.m.no,r.m.name,rs(r.got),rs(r.less),rs(r.got-r.less),r.s.paid?'Returned '+r.s.paid:'Pending']));
+  btn(v,'Download PDF',()=>print(),'go');
+  const edit=el(v,'div',undefined,'noprint');search(edit,no=>{sel=no;render()});
+  const r=list.find(r=>r.m.no===sel);if(!r)return;
+  const c=el(edit,'div',undefined,'card');el(c,'b',`${r.m.no}. ${r.m.name}: return ${rs(r.got-r.less)}`);
+  const i=field(c,'Amount to keep (blank = 5%)','number',r.s.less==null?'':r.s.less/100);
+  const set=data=>save(r.m.no,{settle:{[key]:data}});
+  btn(c,'Save amount to keep',()=>{const n=i.value===''?null:Math.round(i.value*100);if(n!==null&&!(n>=0&&n<=r.got)){$('msg').textContent='Enter an amount up to the total collected.';return}set({less:n})},'go');
+  btn(c,r.s.paid?'Undo returned':'Mark returned',()=>{if(confirm('Are you sure?'))set({paid:r.s.paid?null:today(),less:r.s.paid?r.s.less??null:r.less})});
+}};
+function render(){
+  $('tabs').textContent='';for(const k in views)btn($('tabs'),k,()=>{tab=k;sel=last=null;$('msg').textContent='';render()},tab===k?'on':'');
+  $('view').textContent='';views[tab]($('view'));
+}
+$('hid').onchange=()=>{sel=last=null;render()};
+try{const app=initializeApp(config);auth=getAuth(app);db=initializeFirestore(app,{localCache:persistentLocalCache()})}catch(e){}
+if(!auth||config.apiKey==='PASTE')$('lmsg').textContent='Setup needed: add your Firebase config.';
+else onAuthStateChanged(auth,u=>{
+  if(stop)stop();stop=null;members=[];uid=u&&u.uid;$('login').hidden=!!u;$('app').hidden=!u;$('pass').value='';
+  if(!u)return;render();
+  stop=onSnapshot(collection(db,'users',uid,'members'),q=>{members=q.docs.map(d=>d.data()).filter(m=>m.no).sort((a,b)=>a.no-b.no);
+    if(!['INPUT','SELECT'].includes(document.activeElement.tagName))render()},()=>$('msg').textContent='Could not load. Check the database rules.');
+});
+const enter=fn=>()=>{if(auth)fn(auth,$('user').value.trim().toLowerCase()+'@church.example',$('pass').value).catch(e=>$('lmsg').textContent='Failed: '+e.code)};
+$('in').onclick=enter(signInWithEmailAndPassword);$('up').onclick=enter(createUserWithEmailAndPassword);$('out').onclick=()=>signOut(auth);
+</script></body></html>
