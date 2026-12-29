@@ -6,7 +6,7 @@ h1,h2,h3{font-family:Georgia,serif;color:#1e3a5f;margin:12px 0 8px}
 aside{position:fixed;top:0;bottom:0;left:0;width:230px;background:#14213d;color:#f7f3ea;padding:calc(16px + env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto;z-index:3}
 aside b{font:700 1.15rem Georgia,serif;color:#e7c876;margin-bottom:12px}
 aside button{background:none;border:0;color:inherit;text-align:left}aside button.on{background:#c9a44c;color:#14213d;font-weight:600}
-aside label{margin-top:auto;padding:8px}
+#out{margin-top:auto}
 main{margin-left:230px;padding:16px;max-width:1000px}#menu{display:none}
 input,select,button,.wa{font:inherit;font-size:16px;padding:10px 14px;border:1px solid #d8ccb0;border-radius:10px;background:#fffdf8;color:inherit;min-height:44px}
 input,select{display:block;width:100%;margin:4px 0 10px;-webkit-appearance:none}select{-webkit-appearance:menulist}
@@ -19,9 +19,10 @@ button,.wa{cursor:pointer;margin:3px}.go,.on{background:#1e3a5f;color:#fff}.wa{b
 @media(max-width:700px){aside{transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 0 100vw #0007}main{margin:0;padding:12px}#menu{display:inline-block}}
 @media print{aside,.noprint,button,input,select,.wa{display:none!important}main{margin:0}body{background:#fff}}
 </style></head><body>
-<div id="login" class="card"><h2>Laghu Nikshepa Padhathi</h2><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
+<p id="load" style="text-align:center">Loading...</p>
+<div id="login" class="card" hidden><h2>Laghu Nikshepa Padhathi</h2><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
 <div id="app" hidden>
-<aside id="side"><b>Laghu Nikshepa</b><div id="nav" style="display:contents"></div><label><input type="checkbox" id="hid">Show hidden</label><button id="out">Sign out</button></aside>
+<aside id="side"><b>Laghu Nikshepa</b><div id="nav" style="display:contents"></div><button id="out">Sign out</button></aside>
 <main><button id="menu" class="noprint">☰ Menu</button><h1>Laghu Nikshepa Padhathi</h1><div id="top" class="noprint"></div><div id="view"></div></main></div>
 <div id="msg" role="status"></div>
 <script type="module">
@@ -50,19 +51,19 @@ const deps=m=>Object.entries(m.dep||{}).map(([id,v])=>({mode:'Cash',...v,id})).f
 const sum=list=>list.reduce((t,v)=>t+v.amt,0);
 const between=(m,a,b)=>deps(m).filter(v=>v.d>=a&&v.d<=b);
 const active=()=>members.filter(m=>!m.deleted);
-const visible=()=>active().filter(m=>$('hid').checked||!m.hidden);
+const visible=active;
 const open=no=>{sel=no;editRet=false;render();scrollTo(0,0)};
 function memberList(v){
   const s=field(v,'Search number, name or phone','search',q),box=el(v,'div');
   const draw=()=>{box.textContent='';const t=q.trim().toLowerCase(),list=visible().filter(m=>!t||String(m.no).startsWith(t)||m.name.toLowerCase().includes(t)||m.phone.includes(t));
     el(box,'p',`${list.length} members`);
-    table(box,['Sl. No','Name','Phone','Address'],list.map(m=>[m.no,m.name+(m.hidden?' (hidden)':''),m.phone,m.addr||'']),i=>open(list[i].no))};
+    table(box,['Sl. No','Name','Phone','Address'],list.map(m=>[m.no,m.name,m.phone,m.addr||'']),i=>open(list[i].no))};
   s.oninput=()=>{q=s.value;draw()};draw();
 }
 function info(v,m){const c=el(v,'div',undefined,'card');el(c,'h2',`${m.no}. ${m.name}`);el(c,'div','Phone: '+m.phone);el(c,'div','Address: '+(m.addr||'-'));return c}
 function history(v,m){
   const list=deps(m);el(v,'h3',`Payments, total ${rs(sum(list))}`);
-  table(v,['Receipt','Date','Amount','Method'],list.map(x=>[rno(m,x),dmy(x.d),rs(x.amt),x.mode]),tab==='Collect'?i=>{m.last=list[i];render();scrollTo(0,0)}:null);
+  table(v,['Receipt','Date','Amount','Method'],list.map(x=>[rno(m,x),dmy(x.d),rs(x.amt),x.mode]),tab==='Collect'||tab==='Members'?i=>{m.last=list[i];render();scrollTo(0,0)}:null);
   return list;
 }
 const wa=(box,m,text,label)=>{const a=el(box,'a',label,'wa');a.href=`https://wa.me/${m.phone}?text=${encodeURIComponent(text)}`;a.target='_blank';a.rel='noopener'};
@@ -112,10 +113,16 @@ Collect(v){
     const byPh=members.find(m=>m.phone===p);if(byPh&&!confirm(`This number already exists (${byPh.no}. ${byPh.name}). Use the same number?`))return;
     save(n,{no:n,name:nm,phone:p,addr:ad.value.trim()},'Member added');say('Member added.')},'go');
 },
-'Edit members'(v){
+Members(v){
   const m=members.find(x=>x.no===sel);
-  if(!m){el(v,'h1','Edit members');memberList(v);return}
-  btn(v,'← Back',()=>open(null),'noprint');info(v,m);
+  if(!m){el(v,'h1','Members');memberList(v);return}
+  btn(v,'← Back',()=>open(null),'noprint');const top=info(v,m),paid=deps(m);
+  el(top,'div',`Total paid: ${rs(sum(paid))} in ${paid.length} payments`);el(top,'div','Last payment: '+(paid[0]?dmy(paid[0].d):'-'));
+  for(const [y,x] of Object.entries(m.settle||{}))el(top,'div',`Settlement ${y}: ${x.paid?'Paid on '+when(x.paid):'Pending'}`);
+  if(m.last&&!m.dep?.[m.last.id]?.cancel)receipt(v,m,m.last);
+  const list=history(v,m);el(v,'p','Tap a payment to share its receipt.','noprint');btn(v,'Download PDF',()=>print(),'go');
+  const log=Object.entries(m.log||{}).sort((a,b)=>b[0]-a[0]);
+  if(log.length){el(v,'h3','Changes');table(v,['Date and time','Action'],log.map(([t,x])=>[new Date(Number(t)).toLocaleString('en-IN'),x]))}
   const c=el(v,'div',undefined,'card noprint');el(c,'h3','Edit details');
   const name=field(c,'Name','text',m.name),ph=field(c,'WhatsApp number','tel',m.phone),ad=field(c,'Address','text',m.addr);
   btn(c,'Save changes',()=>{let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;const nm=name.value.trim();
@@ -123,7 +130,6 @@ Collect(v){
     const other=members.find(x=>x.no!==m.no&&x.phone===p);if(other&&p!==m.phone&&!confirm(`This number already exists (${other.no}. ${other.name}). Use the same number?`))return;
     save(m.no,{name:nm,phone:p,addr:ad.value.trim()},`Details changed to ${nm}, ${p}, ${ad.value.trim()||'no address'}`);say('Saved.')},'go');
   btn(c,'Delete member',()=>{if(!confirm(`Delete ${m.name}? Their payments leave reports and totals until restored.`))return;sel=null;save(m.no,{deleted:Date.now()},'Member deleted')});
-  const list=history(v,m);btn(v,'Download PDF',()=>print());
   const fix=el(v,'div',undefined,'noprint');el(fix,'h3','Cancel a wrong payment');
   for(const x of list.slice(0,10))btn(fix,`${dmy(x.d)}, ${rs(x.amt)}`,()=>{if(confirm('Cancel this payment?'))save(m.no,{dep:{[x.id]:{cancel:Date.now()}}})});
 },
@@ -148,7 +154,7 @@ Settle(v){
   if(!m){
     el(v,'h1','Settlement');const p=el(v,'div',undefined,'noprint'),f=field(p,'Scheme start date','date',from),t=field(p,'Closing date','date',to);
     f.onchange=t.onchange=()=>{if(f.value&&t.value){from=f.value;to=t.value;render()}};
-    const all=active().map(row).filter(r=>r.got),list=all.filter(r=>$('hid').checked||!r.m.hidden),tot=k=>all.reduce((n,r)=>n+r[k],0);
+    const all=active().map(row).filter(r=>r.got),list=all,tot=k=>all.reduce((n,r)=>n+r[k],0);
     el(v,'p',`Collected ${rs(tot('got'))}, kept ${rs(tot('less'))}, to return ${rs(tot('got')-tot('less'))}`);
     table(v,['Sl. No','Name','Collected','Kept','Return','Status'],list.map(r=>[r.m.no,r.m.name,rs(r.got),rs(r.less),rs(r.got-r.less),r.s.paid?'Paid '+when(r.s.paid):'Pending']),i=>open(list[i].m.no));
     btn(v,'Download PDF',()=>print(),'go');return;
@@ -177,21 +183,6 @@ Settle(v){
       table(box,['Receipt','ID','Name','Phone','Amount','Method'],day.map(({m,x})=>[rno(m,x),m.no,m.name,m.phone,rs(x.amt),x.mode]))}};
   s.oninput=()=>{q=s.value;draw()};draw();
 },
-Hidden(v){
-  el(v,'h1','Hidden');
-  const find=field(v,'Search receipt number','search'),found=el(v,'div');
-  find.oninput=()=>{found.textContent='';const t=find.value.trim();if(t.length<3)return;
-    const hits=active().flatMap(m=>deps(m).filter(x=>rno(m,x).includes(t)).map(x=>({m,x}))).slice(0,10);
-    if(!hits.length)el(found,'p','No receipt found.');
-    for(const {m,x} of hits){const c=el(found,'div',undefined,'card');el(c,'div',`${m.no}. ${m.name}, ${m.phone}`);receipt(c,m,x)}};
-  el(v,'h3','Hidden members');const gone=active().filter(m=>m.hidden);if(!gone.length)el(v,'p','None.');
-  const jump=(k,no)=>{tab=k;open(no)};
-  for(const m of gone){const c=el(v,'div',`${m.no}. ${m.name}, ${m.phone}`,'card');el(c,'br');
-    btn(c,'Open',()=>jump('Collect',m.no));btn(c,'Settle',()=>jump('Settle',m.no));btn(c,'Unhide',()=>save(m.no,{hidden:false},'Unhidden'))}
-  el(v,'h3','Hide a member');const s=field(v,'Search Sl. No or name','search'),list=el(v,'div');
-  s.oninput=()=>{list.textContent='';const t=s.value.trim().toLowerCase();if(!t)return;
-    for(const m of active().filter(m=>!m.hidden&&(String(m.no)===t||m.name.toLowerCase().includes(t))).slice(0,10))btn(list,`Hide ${m.no}. ${m.name}`,()=>save(m.no,{hidden:true},'Hidden'))};
-},
 History(v){
   el(v,'h1','History');const rows=[];
   for(const m of members){const who=`${m.no}. ${m.name}`,add=(t,text)=>rows.push([Number(t),who,text]);
@@ -209,20 +200,19 @@ Deleted(v){
   if(!n)el(v,'p','None.');
 }};
 function render(){
-  const secret=$('hid').checked;if(!secret&&['Hidden','History','Deleted'].includes(tab)){tab='Collect';sel=null}
   $('nav').textContent='';$('top').textContent='';
   const go=k=>()=>{tab=k;q='';$('side').classList.remove('open');open(null)};
-  for(const k of ['Collect','Add member',...(secret?['Hidden','History','Deleted']:[])])btn($('top'),k,go(k),tab===k?'on':'');
-  for(const k of ['Edit members','Reports','Transaction history','Settle'])btn($('nav'),k,go(k),tab===k?'on':'');
+  for(const k of ['Collect','Add member'])btn($('top'),k,go(k),tab===k?'on':'');
+  for(const k of ['Members','Reports','Transaction history','Settle','History','Deleted'])btn($('nav'),k,go(k),tab===k?'on':'');
   $('view').textContent='';views[tab]($('view'));
 }
 $('menu').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
 document.querySelector('main').onclick=()=>$('side').classList.remove('open');
-$('hid').onchange=()=>render();
 try{const app=initializeApp(config);auth=getAuth(app);db=initializeFirestore(app,{localCache:persistentLocalCache()})}catch(e){}
+if(!auth)$('load').hidden=true,$('login').hidden=false;
 if(!auth)$('lmsg').textContent='Could not start. Check the Firebase config.';
 else onAuthStateChanged(auth,u=>{
-  if(stop)stop();stop=null;members=[];uid=u&&u.uid;sel=null;tab='Collect';$('hid').checked=false;$('login').hidden=!!u;$('app').hidden=!u;$('pass').value='';
+  $('load').hidden=true;if(stop)stop();stop=null;members=[];uid=u&&u.uid;sel=null;tab='Collect';$('login').hidden=!!u;$('app').hidden=!u;$('pass').value='';
   if(!u)return;render();
   stop=onSnapshot(collection(db,'users',uid,'members'),s=>{const last=new Map(members.map(m=>[m.no,m.last]));
     members=s.docs.map(d=>d.data()).filter(m=>m.no).map(m=>({...m,last:last.get(m.no)})).sort((a,b)=>a.no-b.no);
