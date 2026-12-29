@@ -22,7 +22,7 @@ button,.wa{cursor:pointer;margin:3px}.go,.on{background:#1e3a5f;color:#fff}.wa{b
 <div id="login" class="card"><h2>Laghu Nikshepa Padhathi</h2><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
 <div id="app" hidden>
 <aside id="side"><b>Laghu Nikshepa</b><div id="nav" style="display:contents"></div><label><input type="checkbox" id="hid">Show hidden</label><button id="out">Sign out</button></aside>
-<main><button id="menu" class="noprint">☰ Menu</button><div id="view"></div></main></div>
+<main><button id="menu" class="noprint">☰ Menu</button><h1>Laghu Nikshepa Padhathi</h1><div id="top" class="noprint"></div><div id="view"></div></main></div>
 <div id="msg" role="status"></div>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -45,11 +45,12 @@ const btn=(box,text,fn,cls)=>{const b=el(box,'button',text,cls);b.onclick=fn;ret
 const field=(box,label,type,value)=>{const i=el(el(box,'label',label),'input');if(type==='number'){i.type='text';i.inputMode='decimal';i.oninput=()=>{const c=i.value.replace(/[^0-9.]/g,'');if(c!==i.value)i.value=c}}else i.type=type;i.value=value??'';return i};
 const table=(box,head,rows,pick)=>{const t=el(el(box,'div',undefined,'scroll'),'table');for(const [n,r] of [head,...rows].entries()){const tr=el(t,'tr');for(const c of r)el(tr,n?'td':'th',String(c));if(n&&pick){tr.className='click';tr.onclick=()=>pick(n-1)}}};
 const say=t=>{$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',4000)};
-const save=(no,data)=>{setDoc(doc(db,'users',uid,'members',String(no)),data,{merge:true}).catch(()=>say('Could not save. Check the database rules.'));document.activeElement?.blur();render()};
+const save=(no,data,note)=>{if(note)data.log={[Date.now()]:note};setDoc(doc(db,'users',uid,'members',String(no)),data,{merge:true}).catch(()=>say('Could not save. Check the database rules.'));document.activeElement?.blur();render()};
 const deps=m=>Object.entries(m.dep||{}).map(([id,v])=>({mode:'Cash',...v,id})).filter(v=>!v.cancel).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
 const sum=list=>list.reduce((t,v)=>t+v.amt,0);
 const between=(m,a,b)=>deps(m).filter(v=>v.d>=a&&v.d<=b);
-const visible=()=>members.filter(m=>$('hid').checked||!m.hidden);
+const active=()=>members.filter(m=>!m.deleted);
+const visible=()=>active().filter(m=>$('hid').checked||!m.hidden);
 const open=no=>{sel=no;editRet=false;render();scrollTo(0,0)};
 function memberList(v){
   const s=field(v,'Search number, name or phone','search',q),box=el(v,'div');
@@ -61,7 +62,7 @@ function memberList(v){
 function info(v,m){const c=el(v,'div',undefined,'card');el(c,'h2',`${m.no}. ${m.name}`);el(c,'div','Phone: '+m.phone);el(c,'div','Address: '+(m.addr||'-'));return c}
 function history(v,m){
   const list=deps(m);el(v,'h3',`Payments, total ${rs(sum(list))}`);
-  table(v,['Date','Amount','Method'],list.map(x=>[dmy(x.d),rs(x.amt),x.mode]));
+  table(v,['Receipt','Date','Amount','Method'],list.map(x=>[rno(m,x),dmy(x.d),rs(x.amt),x.mode]),tab==='Collect'?i=>{m.last=list[i];render();scrollTo(0,0)}:null);
   return list;
 }
 const wa=(box,m,text,label)=>{const a=el(box,'a',label,'wa');a.href=`https://wa.me/${m.phone}?text=${encodeURIComponent(text)}`;a.target='_blank';a.rel='noopener'};
@@ -77,6 +78,18 @@ async function sharePdf(m,lines){
   const file=new File([p.output('blob')],`statement-${m.no}.pdf`,{type:'application/pdf'});
   try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else p.save(file.name)}catch(e){if(e.name!=='AbortError')p.save(file.name)}
 }
+const rno=(m,x)=>`${m.no}-${String(x.id).slice(-8)}`;
+const rtext=(m,x)=>['Laghu Nikshepa Padhathi',`Receipt No. ${rno(m,x)}`,`Name: ${m.name} (Sl. No ${m.no})`,`Received: ${rs(x.amt)} (${x.mode})`,`Date: ${dmy(x.d)}`,`Total paid: ${rs(sum(deps(m)))}`];
+function shareImage(m,x){
+  const c=document.createElement('canvas');c.width=800;c.height=520;const g=c.getContext('2d');
+  g.fillStyle='#fffdf8';g.fillRect(0,0,800,520);g.fillStyle='#1e3a5f';g.fillRect(0,0,800,100);
+  rtext(m,x).forEach((t,i)=>{g.fillStyle=i?'#1f2a3c':'#e7c876';g.font=i?'30px sans-serif':'bold 36px serif';g.fillText(t,40,i?110+i*68:64,720)});
+  c.toBlob(async b=>{const file=new File([b],`receipt-${rno(m,x)}.png`,{type:'image/png'});
+    const down=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;a.click()};
+    try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else down()}catch(e){if(e.name!=='AbortError')down()}});
+}
+function receipt(box,m,x){const p=el(box,'div',undefined,'noprint');el(p,'b',`Receipt ${rno(m,x)}: ${rs(x.amt)}, ${dmy(x.d)}`);el(p,'br');
+  btn(p,'Share receipt image',()=>shareImage(m,x),'go');wa(p,m,rtext(m,x).join('\n'),'Send receipt text to '+m.phone)}
 const views={
 Collect(v){
   const m=members.find(x=>x.no===sel);
@@ -86,7 +99,7 @@ Collect(v){
   for(const x of ['Cash','UPI'])el(mode,'option',x);
   btn(f,'Save payment',()=>{const amt=Math.round(a.value*100);if(!(amt>0)||!d.value){say('Enter the amount and date.');return}
     const id=String(Date.now());m.last={d:d.value,amt,mode:mode.value,id};(m.dep??={})[id]={d:d.value,amt,mode:mode.value};save(m.no,{dep:{[id]:{d:d.value,amt,mode:mode.value}}});say('Payment saved.')},'go');
-  if(m.last)wa(f,m,`Receipt No. ${m.no}-${m.last.id.slice(-8)}\nName: ${m.name}\nReceived: ${rs(m.last.amt)} (${m.last.mode})\nDate: ${dmy(m.last.d)}\nTotal paid: ${rs(sum(deps(m)))}`,'Send receipt on WhatsApp');
+  if(m.last&&!m.dep?.[m.last.id]?.cancel)receipt(f,m,m.last);
   history(v,m);
 },
 'Add member'(v){
@@ -94,10 +107,10 @@ Collect(v){
   const no=field(c,'Sl. No','number',Math.max(0,...members.map(m=>m.no))+1),name=field(c,'Name','text'),ph=field(c,'WhatsApp number (10 digits)','tel'),ad=field(c,'Address','text');
   btn(c,'Add member',()=>{const n=Number(no.value),nm=name.value.trim();let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;
     if(!Number.isInteger(n)||n<1||!nm||p.length<11){say('Enter Sl. No, name and a 10-digit number.');return}
-    const same=members.find(m=>m.no===n);if(same){alert(`Sl. No ${n} already exists (${same.name}).`);return}
+    const same=members.find(m=>m.no===n);if(same){alert(`Sl. No ${n} already exists (${same.name}${same.deleted?', in Deleted':''}).`);return}
     const byName=members.find(m=>m.name.toLowerCase()===nm.toLowerCase());if(byName&&!confirm(`A person named ${byName.name} already exists (Sl. No ${byName.no}). Add anyway?`))return;
     const byPh=members.find(m=>m.phone===p);if(byPh&&!confirm(`This number already exists (${byPh.no}. ${byPh.name}). Use the same number?`))return;
-    save(n,{no:n,name:nm,phone:p,addr:ad.value.trim()});say('Member added.')},'go');
+    save(n,{no:n,name:nm,phone:p,addr:ad.value.trim()},'Member added');say('Member added.')},'go');
 },
 'Edit members'(v){
   const m=members.find(x=>x.no===sel);
@@ -108,8 +121,8 @@ Collect(v){
   btn(c,'Save changes',()=>{let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;const nm=name.value.trim();
     if(!nm||p.length<11){say('Enter a name and a 10-digit number.');return}
     const other=members.find(x=>x.no!==m.no&&x.phone===p);if(other&&p!==m.phone&&!confirm(`This number already exists (${other.no}. ${other.name}). Use the same number?`))return;
-    save(m.no,{name:nm,phone:p,addr:ad.value.trim()});say('Saved.')},'go');
-  btn(c,m.hidden?'Unhide':'Hide',()=>save(m.no,{hidden:!m.hidden}));
+    save(m.no,{name:nm,phone:p,addr:ad.value.trim()},`Details changed to ${nm}, ${p}, ${ad.value.trim()||'no address'}`);say('Saved.')},'go');
+  btn(c,'Delete member',()=>{if(!confirm(`Delete ${m.name}? Their payments leave reports and totals until restored.`))return;sel=null;save(m.no,{deleted:Date.now()},'Member deleted')});
   const list=history(v,m);btn(v,'Download PDF',()=>print());
   const fix=el(v,'div',undefined,'noprint');el(fix,'h3','Cancel a wrong payment');
   for(const x of list.slice(0,10))btn(fix,`${dmy(x.d)}, ${rs(x.amt)}`,()=>{if(confirm('Cancel this payment?'))save(m.no,{dep:{[x.id]:{cancel:Date.now()}}})});
@@ -123,7 +136,7 @@ Reports(v){
     if(period==='Weekly'){const x=new Date(day+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-x.getUTCDay());a=x.toISOString().slice(0,10);x.setUTCDate(x.getUTCDate()+6);b=x.toISOString().slice(0,10)}
     if(period==='Monthly'){a=day.slice(0,8)+'01';b=day.slice(0,8)+'31'}
     if(period==='Yearly'){a=day.slice(0,4)+'-01-01';b=day.slice(0,4)+'-12-31'}}
-  const all=members.flatMap(m=>between(m,a,b)),shown=visible().flatMap(m=>between(m,a,b).map(x=>({m,...x}))).sort((x,y)=>x.d.localeCompare(y.d)||x.m.no-y.m.no);
+  const all=active().flatMap(m=>between(m,a,b)),shown=visible().flatMap(m=>between(m,a,b).map(x=>({m,...x}))).sort((x,y)=>x.d.localeCompare(y.d)||x.m.no-y.m.no);
   el(v,'h3',`${period}: ${dmy(a)}${a===b?'':' to '+dmy(b)}`);
   el(v,'p',`Total ${rs(sum(all))} (Cash ${rs(sum(all.filter(x=>x.mode==='Cash')))}, UPI ${rs(sum(all.filter(x=>x.mode==='UPI')))})`);
   table(v,['Date','Sl. No','Name','Amount','Method'],shown.map(x=>[dmy(x.d),x.m.no,x.m.name,rs(x.amt),x.mode]));btn(v,'Download PDF',()=>print(),'go');
@@ -135,28 +148,72 @@ Settle(v){
   if(!m){
     el(v,'h1','Settlement');const p=el(v,'div',undefined,'noprint'),f=field(p,'Scheme start date','date',from),t=field(p,'Closing date','date',to);
     f.onchange=t.onchange=()=>{if(f.value&&t.value){from=f.value;to=t.value;render()}};
-    const all=members.map(row).filter(r=>r.got),list=all.filter(r=>$('hid').checked||!r.m.hidden),tot=k=>all.reduce((n,r)=>n+r[k],0);
+    const all=active().map(row).filter(r=>r.got),list=all.filter(r=>$('hid').checked||!r.m.hidden),tot=k=>all.reduce((n,r)=>n+r[k],0);
     el(v,'p',`Collected ${rs(tot('got'))}, kept ${rs(tot('less'))}, to return ${rs(tot('got')-tot('less'))}`);
     table(v,['Sl. No','Name','Collected','Kept','Return','Status'],list.map(r=>[r.m.no,r.m.name,rs(r.got),rs(r.less),rs(r.got-r.less),r.s.paid?'Paid '+when(r.s.paid):'Pending']),i=>open(list[i].m.no));
     btn(v,'Download PDF',()=>print(),'go');return;
   }
   const r=row(m);btn(v,'← Back',()=>open(null),'noprint');const c=info(v,m);
   el(c,'div','Collected: '+rs(r.got));el(c,'div','Kept for church: '+rs(r.less));el(c,'h3','Return amount: '+rs(r.got-r.less));
-  const set=d=>{editRet=false;save(m.no,{settle:{[key]:d}})};
+  const set=(d,note)=>{editRet=false;save(m.no,{settle:{[key]:d}},note)};
   if(!r.s.paid){
     if(editRet){const i=field(c,'New return amount','number',(r.got-r.less)/100);
-      btn(c,'Confirm amount',()=>{const n=Math.round(i.value*100);if(i.value===''||!(n>=0&&n<=r.got)){say('Enter an amount up to the total collected.');return}set({less:r.got-n});say('Return amount updated. Status is still Pending.')},'go');
+      btn(c,'Confirm amount',()=>{const n=Math.round(i.value*100);if(i.value===''||!(n>=0&&n<=r.got)){say('Enter an amount up to the total collected.');return}set({less:r.got-n},`Return amount changed to ${rs(n)}`);say('Return amount updated. Status is still Pending.')},'go');
       btn(c,'Cancel',()=>{editRet=false;render()})}
     else btn(c,'Edit return amount',()=>{editRet=true;render()},'noprint');
   }
   const l=el(c,'label',undefined,'noprint'),k=el(l,'input');k.type='checkbox';k.checked=!!r.s.paid;el(l,'span',r.s.paid?'Paid on '+when(r.s.paid):'Pending (tick when paid)');
   k.onchange=()=>{if(!confirm(k.checked?`Mark ${rs(r.got-r.less)} as paid to ${m.name}?`:'Change back to Pending?')){k.checked=!k.checked;return}
-    set(k.checked?{paid:new Date().toISOString(),less:r.less}:{paid:null});say(k.checked?'Marked paid. Now send the statement.':'Changed to Pending.')};
+    set(k.checked?{paid:new Date().toISOString(),less:r.less}:{paid:null},k.checked?`Marked paid ${rs(r.got-r.less)}`:'Changed back to Pending');say(k.checked?'Marked paid. Now send the statement.':'Changed to Pending.')};
   if(r.s.paid){const lines=statement(m,r),p=el(c,'div',undefined,'noprint');wa(p,m,lines.join('\n'),'Send message on WhatsApp');btn(p,'Share PDF statement',()=>sharePdf(m,lines),'go')}
   history(v,m);
+},
+'Transaction history'(v){
+  el(v,'h1','Transaction history');const s=field(v,'Search receipt, ID, name or phone','search',q),box=el(v,'div');
+  const all=visible().flatMap(m=>deps(m).map(x=>({m,x}))).sort((a,b)=>b.x.d.localeCompare(a.x.d)||b.x.id-a.x.id);
+  const draw=()=>{box.textContent='';const t=q.trim().toLowerCase(),list=all.filter(({m,x})=>!t||rno(m,x).includes(t)||String(m.no)===t||m.name.toLowerCase().includes(t)||m.phone.includes(t));
+    if(!list.length)el(box,'p','No payments found.');
+    for(const d of new Set(list.map(r=>r.x.d))){const day=list.filter(r=>r.x.d===d);el(box,'h3',`${dmy(d)}, total ${rs(sum(day.map(r=>r.x)))}`);
+      table(box,['Receipt','ID','Name','Phone','Amount','Method'],day.map(({m,x})=>[rno(m,x),m.no,m.name,m.phone,rs(x.amt),x.mode]))}};
+  s.oninput=()=>{q=s.value;draw()};draw();
+},
+Hidden(v){
+  el(v,'h1','Hidden');
+  const find=field(v,'Search receipt number','search'),found=el(v,'div');
+  find.oninput=()=>{found.textContent='';const t=find.value.trim();if(t.length<3)return;
+    const hits=active().flatMap(m=>deps(m).filter(x=>rno(m,x).includes(t)).map(x=>({m,x}))).slice(0,10);
+    if(!hits.length)el(found,'p','No receipt found.');
+    for(const {m,x} of hits){const c=el(found,'div',undefined,'card');el(c,'div',`${m.no}. ${m.name}, ${m.phone}`);receipt(c,m,x)}};
+  el(v,'h3','Hidden members');const gone=active().filter(m=>m.hidden);if(!gone.length)el(v,'p','None.');
+  const jump=(k,no)=>{tab=k;open(no)};
+  for(const m of gone){const c=el(v,'div',`${m.no}. ${m.name}, ${m.phone}`,'card');el(c,'br');
+    btn(c,'Open',()=>jump('Collect',m.no));btn(c,'Settle',()=>jump('Settle',m.no));btn(c,'Unhide',()=>save(m.no,{hidden:false},'Unhidden'))}
+  el(v,'h3','Hide a member');const s=field(v,'Search Sl. No or name','search'),list=el(v,'div');
+  s.oninput=()=>{list.textContent='';const t=s.value.trim().toLowerCase();if(!t)return;
+    for(const m of active().filter(m=>!m.hidden&&(String(m.no)===t||m.name.toLowerCase().includes(t))).slice(0,10))btn(list,`Hide ${m.no}. ${m.name}`,()=>save(m.no,{hidden:true},'Hidden'))};
+},
+History(v){
+  el(v,'h1','History');const rows=[];
+  for(const m of members){const who=`${m.no}. ${m.name}`,add=(t,text)=>rows.push([Number(t),who,text]);
+    for(const [id,x] of Object.entries(m.dep||{})){add(id,`Payment ${rs(x.amt)} (${x.mode||'Cash'}) for ${dmy(x.d)}`);if(x.cancel)add(x.cancel,`Payment ${rs(x.amt)} of ${dmy(x.d)} cancelled`)}
+    for(const [t,text] of Object.entries(m.log||{}))add(t,text)}
+  table(v,['Date and time','Member','Action'],rows.sort((a,b)=>b[0]-a[0]).slice(0,500).map(([t,w,x])=>[new Date(t).toLocaleString('en-IN'),w,x]));
+},
+Deleted(v){
+  el(v,'h1','Deleted');const at=t=>new Date(t).toLocaleString('en-IN');
+  el(v,'h3','Members');const gone=members.filter(m=>m.deleted);if(!gone.length)el(v,'p','None.');
+  for(const m of gone){const c=el(v,'div',`${m.no}. ${m.name}, deleted ${at(m.deleted)}`,'card');btn(c,'Restore',()=>save(m.no,{deleted:null},'Member restored'))}
+  el(v,'h3','Cancelled payments');let n=0;
+  for(const m of members)for(const [id,x] of Object.entries(m.dep||{}))if(x.cancel){n++;const c=el(v,'div',`${m.no}. ${m.name}: ${rs(x.amt)} on ${dmy(x.d)}, cancelled ${at(x.cancel)}`,'card');
+    btn(c,'Restore',()=>save(m.no,{dep:{[id]:{cancel:null}}},`Payment ${rs(x.amt)} of ${dmy(x.d)} restored`))}
+  if(!n)el(v,'p','None.');
 }};
 function render(){
-  $('nav').textContent='';for(const k in views)btn($('nav'),k,()=>{tab=k;q='';$('side').classList.remove('open');open(null)},tab===k?'on':'');
+  const secret=$('hid').checked;if(!secret&&['Hidden','History','Deleted'].includes(tab)){tab='Collect';sel=null}
+  $('nav').textContent='';$('top').textContent='';
+  const go=k=>()=>{tab=k;q='';$('side').classList.remove('open');open(null)};
+  for(const k of ['Collect','Add member',...(secret?['Hidden','History','Deleted']:[])])btn($('top'),k,go(k),tab===k?'on':'');
+  for(const k of ['Edit members','Reports','Transaction history','Settle'])btn($('nav'),k,go(k),tab===k?'on':'');
   $('view').textContent='';views[tab]($('view'));
 }
 $('menu').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
