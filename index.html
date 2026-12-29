@@ -1,25 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laghu Nikshepa Padhathi</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Laghu Nikshepa Padhathi</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-body{margin:0;background:#f7f3ea;color:#1f2a3c;font:16px/1.4 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:12px}
-h1{font:700 1.5rem Georgia,serif;color:#1e3a5f}
-input,select,button,.wa{font:inherit;font-size:16px;padding:10px;border:1px solid #ded4bf;border-radius:8px;background:#fffdf8;color:inherit;min-height:44px;box-sizing:border-box}
-input,select{width:100%;margin:4px 0}input[type=checkbox]{width:auto;min-height:0}
-button,.wa{cursor:pointer;margin:3px}.on,.go{background:#1e3a5f;color:#fff}.wa{background:#1d6b45;color:#fff;text-decoration:none;display:inline-block}
-.card{background:#fffdf8;border:1px solid #ded4bf;border-radius:12px;padding:12px;margin:10px 0}
-.item{display:block;width:100%;text-align:left}.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{border:1px solid #ded4bf;padding:6px;text-align:left}
-[hidden]{display:none!important}
-@media print{.noprint,button,input,select,.wa{display:none!important}body{background:#fff}}
-</style></head><body><main>
-<h1>Laghu Nikshepa Padhathi</h1>
-<div id="login" class="card"><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
+*{box-sizing:border-box}body{margin:0;background:#f7f3ea;color:#1f2a3c;font:16px/1.45 system-ui,sans-serif}
+h1,h2,h3{font-family:Georgia,serif;color:#1e3a5f;margin:12px 0 8px}
+aside{position:fixed;top:0;bottom:0;left:0;width:230px;background:#14213d;color:#f7f3ea;padding:calc(16px + env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:4px;overflow:auto;z-index:3}
+aside b{font:700 1.15rem Georgia,serif;color:#e7c876;margin-bottom:12px}
+aside button{background:none;border:0;color:inherit;text-align:left}aside button.on{background:#c9a44c;color:#14213d;font-weight:600}
+aside label{margin-top:auto;padding:8px}
+main{margin-left:230px;padding:16px;max-width:1000px}#menu{display:none}
+input,select,button,.wa{font:inherit;font-size:16px;padding:10px 14px;border:1px solid #d8ccb0;border-radius:10px;background:#fffdf8;color:inherit;min-height:44px}
+input,select{display:block;width:100%;margin:4px 0 10px;-webkit-appearance:none}select{-webkit-appearance:menulist}
+input[type=checkbox]{display:inline;width:20px;height:20px;min-height:0;margin:0 8px 0 0;-webkit-appearance:auto;vertical-align:middle}
+button,.wa{cursor:pointer;margin:3px}.go,.on{background:#1e3a5f;color:#fff}.wa{background:#1d6b45;color:#fff;text-decoration:none;display:inline-block}
+.card{background:#fffdf8;border:1px solid #e2d8c0;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 3px 10px #14213d12}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fffdf8;font-size:.92rem}th{background:#1e3a5f;color:#fff}th,td{border-bottom:1px solid #e2d8c0;padding:10px 8px;text-align:left}tr.click{cursor:pointer}
+#msg:not(:empty){position:fixed;left:12px;right:12px;bottom:12px;background:#1e3a5f;color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:5}
+#login{max-width:380px;margin:40px auto}[hidden]{display:none!important}
+@media(max-width:700px){aside{transform:translateX(-100%);transition:.2s}aside.open{transform:none;box-shadow:0 0 0 100vw #0007}main{margin:0;padding:12px}#menu{display:inline-block}}
+@media print{aside,.noprint,button,input,select,.wa{display:none!important}main{margin:0}body{background:#fff}}
+</style></head><body>
+<div id="login" class="card"><h2>Laghu Nikshepa Padhathi</h2><input id="user" placeholder="Username" autocapitalize="none"><input id="pass" type="password" placeholder="Password"><button class="go" id="in">Sign in</button><button id="up">Create account</button><div id="lmsg"></div></div>
 <div id="app" hidden>
-<div class="noprint" id="tabs"></div>
-<label class="noprint"><input type="checkbox" id="hid"> Show hidden</label>
+<aside id="side"><b>Laghu Nikshepa</b><div id="nav" style="display:contents"></div><label><input type="checkbox" id="hid">Show hidden</label><button id="out">Sign out</button></aside>
+<main><button id="menu" class="noprint">☰ Menu</button><div id="view"></div></main></div>
 <div id="msg" role="status"></div>
-<div id="view"></div>
-<button id="out">Sign out</button>
-</div></main>
 <script type="module">
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -31,97 +35,141 @@ const config={
   appId:"1:1068823583526:web:6483c2240125be9df47fe7"
 };
 const $=i=>document.getElementById(i);
-let auth,db,uid,stop,members=[],tab='Collect',sel=null,last=null,period='Daily',day,year,from,to;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-day=to=today();year=to.slice(0,4);from=year+'-01-01';
-const rs=p=>'₹'+(p/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+let auth,db,uid,stop,members=[],tab='Collect',sel=null,q='',period='Daily',day=today(),to=today(),from=to.slice(0,4)+'-01-01',cfrom=from,cto=to,editRet=false,timer;
+const rs=p=>'Rs. '+(p/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const dmy=d=>d.slice(0,10).split('-').reverse().join('-');
+const when=s=>s.length>10?new Date(s).toLocaleString('en-IN'):dmy(s);
 const el=(box,tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;box.append(x);return x};
 const btn=(box,text,fn,cls)=>{const b=el(box,'button',text,cls);b.onclick=fn;return b};
-const field=(box,label,type,value)=>{const l=el(box,'label',label),i=el(l,'input');i.type=type;i.value=value??'';return i};
-const table=(box,head,rows)=>{const t=el(el(box,'div',undefined,'scroll'),'table');for(const [n,r] of [head,...rows].entries()){const tr=el(t,'tr');for(const c of r)el(tr,n?'td':'th',c)}};
-const save=(m,data)=>{setDoc(doc(db,'users',uid,'members',String(m)),data,{merge:true}).catch(()=>$('msg').textContent='Could not save. Check the database rules.')};
-const deps=m=>Object.entries(m.dep||{}).map(([id,v])=>({id,...v})).filter(v=>!v.cancel);
-const total=(m,a,b)=>deps(m).filter(v=>v.d>=a&&v.d<=b).reduce((s,v)=>s+v.amt,0);
-const shown=()=>members.filter(m=>$('hid').checked||!m.hidden);
-function search(box,onPick){
-  const q=field(box,'Search number, name or phone','search'),list=el(box,'div');
-  q.oninput=()=>{list.textContent='';const s=q.value.trim().toLowerCase();if(!s)return;
-    for(const m of shown().filter(m=>String(m.no)===s||m.name.toLowerCase().includes(s)||m.phone.includes(s)).sort((a,b)=>(String(b.no)===s)-(String(a.no)===s)).slice(0,10))
-      btn(list,`${m.no}. ${m.name}`,()=>onPick(m.no),'item')};
+const field=(box,label,type,value)=>{const i=el(el(box,'label',label),'input');if(type==='number'){i.type='text';i.inputMode='decimal';i.oninput=()=>{const c=i.value.replace(/[^0-9.]/g,'');if(c!==i.value)i.value=c}}else i.type=type;i.value=value??'';return i};
+const table=(box,head,rows,pick)=>{const t=el(el(box,'div',undefined,'scroll'),'table');for(const [n,r] of [head,...rows].entries()){const tr=el(t,'tr');for(const c of r)el(tr,n?'td':'th',String(c));if(n&&pick){tr.className='click';tr.onclick=()=>pick(n-1)}}};
+const say=t=>{$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',4000)};
+const save=(no,data)=>{setDoc(doc(db,'users',uid,'members',String(no)),data,{merge:true}).catch(()=>say('Could not save. Check the database rules.'));document.activeElement?.blur();render()};
+const deps=m=>Object.entries(m.dep||{}).map(([id,v])=>({mode:'Cash',...v,id})).filter(v=>!v.cancel).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+const sum=list=>list.reduce((t,v)=>t+v.amt,0);
+const between=(m,a,b)=>deps(m).filter(v=>v.d>=a&&v.d<=b);
+const visible=()=>members.filter(m=>$('hid').checked||!m.hidden);
+const open=no=>{sel=no;editRet=false;render();scrollTo(0,0)};
+function memberList(v){
+  const s=field(v,'Search number, name or phone','search',q),box=el(v,'div');
+  const draw=()=>{box.textContent='';const t=q.trim().toLowerCase(),list=visible().filter(m=>!t||String(m.no).startsWith(t)||m.name.toLowerCase().includes(t)||m.phone.includes(t));
+    el(box,'p',`${list.length} members`);
+    table(box,['Sl. No','Name','Phone','Address'],list.map(m=>[m.no,m.name+(m.hidden?' (hidden)':''),m.phone,m.addr||'']),i=>open(list[i].no))};
+  s.oninput=()=>{q=s.value;draw()};draw();
+}
+function info(v,m){const c=el(v,'div',undefined,'card');el(c,'h2',`${m.no}. ${m.name}`);el(c,'div','Phone: '+m.phone);el(c,'div','Address: '+(m.addr||'-'));return c}
+function history(v,m){
+  const list=deps(m);el(v,'h3',`Payments, total ${rs(sum(list))}`);
+  table(v,['Date','Amount','Method'],list.map(x=>[dmy(x.d),rs(x.amt),x.mode]));
+  return list;
+}
+const wa=(box,m,text,label)=>{const a=el(box,'a',label,'wa');a.href=`https://wa.me/${m.phone}?text=${encodeURIComponent(text)}`;a.target='_blank';a.rel='noopener'};
+function statement(m,r){
+  const months={};for(const x of [...r.list].reverse())months[x.d.slice(0,7)]=(months[x.d.slice(0,7)]||0)+x.amt;
+  return ['Laghu Nikshepa Padhathi',`${m.no}. ${m.name}`,`Period: ${dmy(from)} to ${dmy(to)}`,'',
+    ...Object.entries(months).map(([k,a])=>`${new Date(k+'-15').toLocaleString('en-IN',{month:'short',year:'numeric'})}: ${rs(a)}`),'',
+    `Total collected: ${rs(r.got)}`,`Amount for church: ${rs(r.less)}`,`Amount returned to you: ${rs(r.got-r.less)}`,`Paid on: ${when(r.s.paid)}`];
+}
+async function sharePdf(m,lines){
+  if(!window.jspdf){say('PDF tool did not load. Check the internet and reload.');return}
+  const p=new window.jspdf.jsPDF();let y=18;for(const l of lines){if(y>280){p.addPage();y=18}p.text(l,15,y);y+=8}
+  const file=new File([p.output('blob')],`statement-${m.no}.pdf`,{type:'application/pdf'});
+  try{if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else p.save(file.name)}catch(e){if(e.name!=='AbortError')p.save(file.name)}
 }
 const views={
 Collect(v){
-  search(v,no=>{sel=no;last=null;render()});
-  const m=members.find(x=>x.no===sel);if(!m)return;
-  const c=el(v,'div',undefined,'card');el(c,'b',`${m.no}. ${m.name}`);el(c,'div',`Total this year: ${rs(total(m,year+'-01-01',year+'-12-31'))}`);
-  const d=field(c,'Date','date',day),a=field(c,'Amount','number');a.inputMode='decimal';
-  btn(c,'Save amount',()=>{const amt=Math.round(a.value*100);if(!(amt>0)||!d.value){$('msg').textContent='Enter a date and amount.';return}
-    day=d.value;const id=String(Date.now()),y=day.slice(0,4);
-    last={no:m.no,text:`Receipt No. ${m.no}-${id.slice(-8)}\nName: ${m.name} (No. ${m.no})\nReceived: ${rs(amt)}\nTotal in ${y}: ${rs(total(m,y+'-01-01',y+'-12-31')+amt)}\nDate: ${day.split('-').reverse().join('-')}`};
-    save(m.no,{dep:{[id]:{d:day,amt}}});$('msg').textContent='Saved.';render()},'go');
-  if(last&&last.no===m.no){const l=el(c,'a','Send on WhatsApp','wa');l.href=`https://wa.me/${m.phone}?text=${encodeURIComponent(last.text)}`;l.target='_blank';l.rel='noopener'}
+  const m=members.find(x=>x.no===sel);
+  if(!m){el(v,'h1','Collect');memberList(v);return}
+  btn(v,'← Back',()=>open(null),'noprint');const c=info(v,m);
+  const f=el(c,'div',undefined,'noprint'),a=field(f,'Amount','number'),d=field(f,'Date','date',today()),l=el(f,'label','Payment method'),mode=el(l,'select');
+  for(const x of ['Cash','UPI'])el(mode,'option',x);
+  btn(f,'Save payment',()=>{const amt=Math.round(a.value*100);if(!(amt>0)||!d.value){say('Enter the amount and date.');return}
+    const id=String(Date.now());m.last={d:d.value,amt,mode:mode.value,id};(m.dep??={})[id]={d:d.value,amt,mode:mode.value};save(m.no,{dep:{[id]:{d:d.value,amt,mode:mode.value}}});say('Payment saved.')},'go');
+  if(m.last)wa(f,m,`Receipt No. ${m.no}-${m.last.id.slice(-8)}\nName: ${m.name}\nReceived: ${rs(m.last.amt)} (${m.last.mode})\nDate: ${dmy(m.last.d)}\nTotal paid: ${rs(sum(deps(m)))}`,'Send receipt on WhatsApp');
+  history(v,m);
 },
-Members(v){
-  const c=el(v,'div',undefined,'card');el(c,'b','Add or edit member (same number edits)');
-  const no=field(c,'Member number','number'),name=field(c,'Name','text'),ph=field(c,'WhatsApp number (10 digits)','tel');
-  btn(c,'Save member',()=>{const n=Number(no.value);let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;
-    if(!Number.isInteger(n)||n<1||!name.value.trim()||p.length<11){$('msg').textContent='Enter number, name and phone.';return}
-    const old=members.find(m=>m.no===n);if(old&&old.name!==name.value.trim()&&!confirm(`Number ${n} belongs to ${old.name}. Replace the details?`))return;
-    save(n,{no:n,name:name.value.trim(),phone:p});$('msg').textContent='Member saved.'},'go');
-  el(v,'p',`${shown().length} members`);
-  for(const m of shown()){const r=el(v,'div',undefined,'card');el(r,'div',`${m.no}. ${m.name}, ${m.phone}${m.hidden?' (hidden)':''}`);
-    btn(r,'Edit',()=>{no.value=m.no;name.value=m.name;ph.value=m.phone;c.scrollIntoView()});
-    btn(r,m.hidden?'Unhide':'Hide',()=>save(m.no,{hidden:!m.hidden}))}
+'Add member'(v){
+  el(v,'h1','Add member');const c=el(v,'div',undefined,'card');
+  const no=field(c,'Sl. No','number',Math.max(0,...members.map(m=>m.no))+1),name=field(c,'Name','text'),ph=field(c,'WhatsApp number (10 digits)','tel'),ad=field(c,'Address','text');
+  btn(c,'Add member',()=>{const n=Number(no.value),nm=name.value.trim();let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;
+    if(!Number.isInteger(n)||n<1||!nm||p.length<11){say('Enter Sl. No, name and a 10-digit number.');return}
+    const same=members.find(m=>m.no===n);if(same){alert(`Sl. No ${n} already exists (${same.name}).`);return}
+    const byName=members.find(m=>m.name.toLowerCase()===nm.toLowerCase());if(byName&&!confirm(`A person named ${byName.name} already exists (Sl. No ${byName.no}). Add anyway?`))return;
+    const byPh=members.find(m=>m.phone===p);if(byPh&&!confirm(`This number already exists (${byPh.no}. ${byPh.name}). Use the same number?`))return;
+    save(n,{no:n,name:nm,phone:p,addr:ad.value.trim()});say('Member added.')},'go');
+},
+'Edit members'(v){
+  const m=members.find(x=>x.no===sel);
+  if(!m){el(v,'h1','Edit members');memberList(v);return}
+  btn(v,'← Back',()=>open(null),'noprint');info(v,m);
+  const c=el(v,'div',undefined,'card noprint');el(c,'h3','Edit details');
+  const name=field(c,'Name','text',m.name),ph=field(c,'WhatsApp number','tel',m.phone),ad=field(c,'Address','text',m.addr);
+  btn(c,'Save changes',()=>{let p=ph.value.replace(/\D/g,'');if(p.length===10)p='91'+p;const nm=name.value.trim();
+    if(!nm||p.length<11){say('Enter a name and a 10-digit number.');return}
+    const other=members.find(x=>x.no!==m.no&&x.phone===p);if(other&&p!==m.phone&&!confirm(`This number already exists (${other.no}. ${other.name}). Use the same number?`))return;
+    save(m.no,{name:nm,phone:p,addr:ad.value.trim()});say('Saved.')},'go');
+  btn(c,m.hidden?'Unhide':'Hide',()=>save(m.no,{hidden:!m.hidden}));
+  const list=history(v,m);btn(v,'Download PDF',()=>print());
+  const fix=el(v,'div',undefined,'noprint');el(fix,'h3','Cancel a wrong payment');
+  for(const x of list.slice(0,10))btn(fix,`${dmy(x.d)}, ${rs(x.amt)}`,()=>{if(confirm('Cancel this payment?'))save(m.no,{dep:{[x.id]:{cancel:Date.now()}}})});
 },
 Reports(v){
-  const p=el(v,'div',undefined,'noprint');for(const k of ['Daily','Weekly','Monthly','Yearly'])btn(p,k,()=>{period=k;render()},period===k?'on':'');
-  const d=field(p,'Choose any date in the period','date',day);d.onchange=()=>{if(d.value){day=d.value;render()}};
+  el(v,'h1','Reports');const p=el(v,'div',undefined,'noprint');
+  for(const k of ['Daily','Weekly','Monthly','Yearly','Custom'])btn(p,k,()=>{period=k;render()},period===k?'on':'');
   let a=day,b=day;
-  if(period==='Weekly'){const x=new Date(day+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-x.getUTCDay());a=x.toISOString().slice(0,10);x.setUTCDate(x.getUTCDate()+6);b=x.toISOString().slice(0,10)}
-  if(period==='Monthly'){a=day.slice(0,8)+'01';b=day.slice(0,8)+'31'}
-  if(period==='Yearly'){a=day.slice(0,4)+'-01-01';b=day.slice(0,4)+'-12-31'}
-  const all=members.reduce((s,m)=>s+total(m,a,b),0),rows=shown().filter(m=>total(m,a,b)).map(m=>[m.no,m.name,rs(total(m,a,b))]);
-  el(v,'h2',`${period} report: ${a}${a===b?'':' to '+b}`);el(v,'p',`Total (all members): ${rs(all)}`);
-  table(v,['No.','Name','Amount'],rows);btn(v,'Download PDF',()=>print(),'go');
-},
-Person(v){
-  const s=el(v,'div',undefined,'noprint');search(s,no=>{sel=no;render()});
-  const m=shown().find(x=>x.no===sel);if(!m)return;
-  const list=deps(m).sort((a,b)=>b.d.localeCompare(a.d));
-  el(v,'h2',`${m.no}. ${m.name}`);el(v,'p',`All deposits: ${rs(list.reduce((t,x)=>t+x.amt,0))}`);
-  table(v,['Date','Amount'],list.map(x=>[x.d,rs(x.amt)]));btn(v,'Download PDF',()=>print(),'go');
-  const fix=el(v,'div',undefined,'noprint');el(fix,'h3','Cancel a wrong entry');
-  for(const x of list.slice(0,10))btn(fix,`Cancel ${x.d}, ${rs(x.amt)}`,()=>{if(confirm('Cancel this entry?'))save(m.no,{dep:{[x.id]:{cancel:Date.now()}}})},'item');
+  if(period==='Custom'){const f=field(p,'From','date',cfrom),t=field(p,'To','date',cto);f.onchange=t.onchange=()=>{cfrom=f.value;cto=t.value;render()};a=cfrom;b=cto}
+  else{const d=field(p,'Choose a date','date',day);d.onchange=()=>{if(d.value){day=d.value;render()}};
+    if(period==='Weekly'){const x=new Date(day+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-x.getUTCDay());a=x.toISOString().slice(0,10);x.setUTCDate(x.getUTCDate()+6);b=x.toISOString().slice(0,10)}
+    if(period==='Monthly'){a=day.slice(0,8)+'01';b=day.slice(0,8)+'31'}
+    if(period==='Yearly'){a=day.slice(0,4)+'-01-01';b=day.slice(0,4)+'-12-31'}}
+  const all=members.flatMap(m=>between(m,a,b)),shown=visible().flatMap(m=>between(m,a,b).map(x=>({m,...x}))).sort((x,y)=>x.d.localeCompare(y.d)||x.m.no-y.m.no);
+  el(v,'h3',`${period}: ${dmy(a)}${a===b?'':' to '+dmy(b)}`);
+  el(v,'p',`Total ${rs(sum(all))} (Cash ${rs(sum(all.filter(x=>x.mode==='Cash')))}, UPI ${rs(sum(all.filter(x=>x.mode==='UPI')))})`);
+  table(v,['Date','Sl. No','Name','Amount','Method'],shown.map(x=>[dmy(x.d),x.m.no,x.m.name,rs(x.amt),x.mode]));btn(v,'Download PDF',()=>print(),'go');
 },
 Settle(v){
-  const p=el(v,'div',undefined,'noprint'),f=field(p,'Scheme start date','date',from),t=field(p,'Closing date','date',to);
-  f.onchange=t.onchange=()=>{if(f.value&&t.value){from=f.value;to=t.value;render()}};
-  const key=to.slice(0,4);let sum=0,keep=0;
-  const rows=members.filter(m=>total(m,from,to)).map(m=>{const got=total(m,from,to),s=(m.settle||{})[key]||{},less=s.less??Math.round(got*.05);sum+=got;keep+=less;return{m,got,less,s}});
-  el(v,'h2',`Settlement ${from} to ${to}`);el(v,'p',`Collected ${rs(sum)}, kept ${rs(keep)}, to return ${rs(sum-keep)}`);
-  const list=rows.filter(r=>$('hid').checked||!r.m.hidden);
-  table(v,['No.','Name','Collected','Kept','Return','Status'],list.map(r=>[r.m.no,r.m.name,rs(r.got),rs(r.less),rs(r.got-r.less),r.s.paid?'Returned '+r.s.paid:'Pending']));
-  btn(v,'Download PDF',()=>print(),'go');
-  const edit=el(v,'div',undefined,'noprint');search(edit,no=>{sel=no;render()});
-  const r=list.find(r=>r.m.no===sel);if(!r)return;
-  const c=el(edit,'div',undefined,'card');el(c,'b',`${r.m.no}. ${r.m.name}: return ${rs(r.got-r.less)}`);
-  const i=field(c,'Amount to keep (blank = 5%)','number',r.s.less==null?'':r.s.less/100);
-  const set=data=>save(r.m.no,{settle:{[key]:data}});
-  btn(c,'Save amount to keep',()=>{const n=i.value===''?null:Math.round(i.value*100);if(n!==null&&!(n>=0&&n<=r.got)){$('msg').textContent='Enter an amount up to the total collected.';return}set({less:n})},'go');
-  btn(c,r.s.paid?'Undo returned':'Mark returned',()=>{if(confirm('Are you sure?'))set({paid:r.s.paid?null:today(),less:r.s.paid?r.s.less??null:r.less})});
+  const key=to.slice(0,4);
+  const row=m=>{const list=between(m,from,to),got=sum(list),s=(m.settle||{})[key]||{};return{m,list,got,s,less:s.less??Math.round(got*.05)}};
+  const m=members.find(x=>x.no===sel);
+  if(!m){
+    el(v,'h1','Settlement');const p=el(v,'div',undefined,'noprint'),f=field(p,'Scheme start date','date',from),t=field(p,'Closing date','date',to);
+    f.onchange=t.onchange=()=>{if(f.value&&t.value){from=f.value;to=t.value;render()}};
+    const all=members.map(row).filter(r=>r.got),list=all.filter(r=>$('hid').checked||!r.m.hidden),tot=k=>all.reduce((n,r)=>n+r[k],0);
+    el(v,'p',`Collected ${rs(tot('got'))}, kept ${rs(tot('less'))}, to return ${rs(tot('got')-tot('less'))}`);
+    table(v,['Sl. No','Name','Collected','Kept','Return','Status'],list.map(r=>[r.m.no,r.m.name,rs(r.got),rs(r.less),rs(r.got-r.less),r.s.paid?'Paid '+when(r.s.paid):'Pending']),i=>open(list[i].m.no));
+    btn(v,'Download PDF',()=>print(),'go');return;
+  }
+  const r=row(m);btn(v,'← Back',()=>open(null),'noprint');const c=info(v,m);
+  el(c,'div','Collected: '+rs(r.got));el(c,'div','Kept for church: '+rs(r.less));el(c,'h3','Return amount: '+rs(r.got-r.less));
+  const set=d=>{editRet=false;save(m.no,{settle:{[key]:d}})};
+  if(!r.s.paid){
+    if(editRet){const i=field(c,'New return amount','number',(r.got-r.less)/100);
+      btn(c,'Confirm amount',()=>{const n=Math.round(i.value*100);if(i.value===''||!(n>=0&&n<=r.got)){say('Enter an amount up to the total collected.');return}set({less:r.got-n});say('Return amount updated. Status is still Pending.')},'go');
+      btn(c,'Cancel',()=>{editRet=false;render()})}
+    else btn(c,'Edit return amount',()=>{editRet=true;render()},'noprint');
+  }
+  const l=el(c,'label',undefined,'noprint'),k=el(l,'input');k.type='checkbox';k.checked=!!r.s.paid;el(l,'span',r.s.paid?'Paid on '+when(r.s.paid):'Pending (tick when paid)');
+  k.onchange=()=>{if(!confirm(k.checked?`Mark ${rs(r.got-r.less)} as paid to ${m.name}?`:'Change back to Pending?')){k.checked=!k.checked;return}
+    set(k.checked?{paid:new Date().toISOString(),less:r.less}:{paid:null});say(k.checked?'Marked paid. Now send the statement.':'Changed to Pending.')};
+  if(r.s.paid){const lines=statement(m,r),p=el(c,'div',undefined,'noprint');wa(p,m,lines.join('\n'),'Send message on WhatsApp');btn(p,'Share PDF statement',()=>sharePdf(m,lines),'go')}
+  history(v,m);
 }};
 function render(){
-  $('tabs').textContent='';for(const k in views)btn($('tabs'),k,()=>{tab=k;sel=last=null;$('msg').textContent='';render()},tab===k?'on':'');
+  $('nav').textContent='';for(const k in views)btn($('nav'),k,()=>{tab=k;q='';$('side').classList.remove('open');open(null)},tab===k?'on':'');
   $('view').textContent='';views[tab]($('view'));
 }
-$('hid').onchange=()=>{sel=last=null;render()};
+$('menu').onclick=e=>{e.stopPropagation();$('side').classList.toggle('open')};
+document.querySelector('main').onclick=()=>$('side').classList.remove('open');
+$('hid').onchange=()=>render();
 try{const app=initializeApp(config);auth=getAuth(app);db=initializeFirestore(app,{localCache:persistentLocalCache()})}catch(e){}
-if(!auth||config.apiKey==='PASTE')$('lmsg').textContent='Setup needed: add your Firebase config.';
+if(!auth)$('lmsg').textContent='Could not start. Check the Firebase config.';
 else onAuthStateChanged(auth,u=>{
-  if(stop)stop();stop=null;members=[];uid=u&&u.uid;$('login').hidden=!!u;$('app').hidden=!u;$('pass').value='';
+  if(stop)stop();stop=null;members=[];uid=u&&u.uid;sel=null;tab='Collect';$('hid').checked=false;$('login').hidden=!!u;$('app').hidden=!u;$('pass').value='';
   if(!u)return;render();
-  stop=onSnapshot(collection(db,'users',uid,'members'),q=>{members=q.docs.map(d=>d.data()).filter(m=>m.no).sort((a,b)=>a.no-b.no);
-    if(!['INPUT','SELECT'].includes(document.activeElement.tagName))render()},()=>$('msg').textContent='Could not load. Check the database rules.');
+  stop=onSnapshot(collection(db,'users',uid,'members'),s=>{const last=new Map(members.map(m=>[m.no,m.last]));
+    members=s.docs.map(d=>d.data()).filter(m=>m.no).map(m=>({...m,last:last.get(m.no)})).sort((a,b)=>a.no-b.no);
+    if(!['INPUT','SELECT'].includes(document.activeElement.tagName))render()},()=>say('Could not load. Check the database rules.'));
 });
 const enter=fn=>()=>{if(auth)fn(auth,$('user').value.trim().toLowerCase()+'@church.example',$('pass').value).catch(e=>$('lmsg').textContent='Failed: '+e.code)};
 $('in').onclick=enter(signInWithEmailAndPassword);$('up').onclick=enter(createUserWithEmailAndPassword);$('out').onclick=()=>signOut(auth);
